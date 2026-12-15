@@ -1,70 +1,127 @@
 import hashlib
 import time
 
-import pandas as pd
-import plotly.express as px
+import plotly.graph_objects as go
 import requests
 import streamlit as st
+from views.model_lab import render_model_lab
+from views.analytics import render_analytics
+from utils.ui import render_header
 
 from utils.api_client import check_health, predict_garment
+from utils.storage import get_mode
+
+from views.label_scanner import (
+    render_label_scanner,
+    reset_label_state
+)
+
+from views.garment_profile import (
+    render_garment_profile,
+    render_wardrobe
+)
 
 
 st.set_page_config(
     page_title="AI Wardrobe",
-    page_icon="AW",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="collapsed"
 )
 
-st.title("AI Wardrobe")
-st.caption("Your intelligent digital wardrobe")
+render_header()
 
-# Sidebar
+
+# Sidebar: system settings only
 with st.sidebar:
-    st.title("AI Wardrobe")
-    st.caption("Version 0.1.0")
 
-    page = st.radio(
-        "Navigation",
-        [
-            "AI Scanner",
-            "My Wardrobe",
-            "Timeline & Analytics",
-            "Model Lab"
-        ]
+    st.title("AI Wardrobe")
+    st.caption("Version 0.2.0")
+
+    st.caption(
+        f"Storage Mode: {get_mode().title()}"
     )
 
-    st.divider()
+    if get_mode() == "demo":
+
+        st.info(
+            "Demo data is temporary and "
+            "specific to this browser session."
+        )
 
     if st.button("Check Server Connection"):
+
         try:
+
             health = check_health()
+
             st.success("Server connected")
             st.json(health)
 
-        except requests.HTTPError as e:
-            st.error(f"HTTP error: {e.response.status_code}")
+        except requests.HTTPError as exc:
+
+            st.error(
+                f"HTTP error: {exc.response.status_code}"
+            )
 
         except requests.RequestException:
+
             st.error("Unable to connect to the server.")
 
 
-# Session state
-defaults = {
-    "prediction": None,
-    "image_hash": None,
-    "latency": None
-}
+if get_mode() == "demo":
 
-for key, value in defaults.items():
-    if key not in st.session_state:
-        st.session_state[key] = value
+    st.caption(
+        "Online demonstration. Personal uploads are sent "
+        "to the remote AI server. Saved garments are "
+        "temporary and session-specific. Please do not "
+        "upload sensitive images."
+    )
+
+    def reset_session_wardrobe():
+        st.session_state.pop(
+            "wardrobe_demo_records", None
+        )
+
+    with st.sidebar:
+
+        st.button(
+            "Reset Session Wardrobe",
+            on_click=reset_session_wardrobe,
+            width="stretch"
+        )
+
+        st.caption(
+            "Removes garments saved in this session. "
+            "The preset demo collection is unchanged."
+        )
 
 
-# AI Scanner
-if page == "AI Scanner":
+# Session State
+for key in ("prediction", "image_hash", "latency"):
+
+    st.session_state.setdefault(key, None)
+
+
+# Horizontal Navigation
+scanner, wardrobe, analytics, lab = st.tabs([
+    "AI Scanner",
+    "My Wardrobe",
+    "Timeline & Analytics",
+    "Model Lab"
+])
+
+
+# ==================================================
+# Tab 1: AI Scanner
+# ==================================================
+
+with scanner:
 
     st.header("AI Garment Scanner")
-    st.write("Upload a garment photo to analyze its attributes.")
+
+    st.write(
+        "Upload a garment photo to analyze its attributes."
+    )
 
     left, right = st.columns([1, 1.4])
 
@@ -72,60 +129,90 @@ if page == "AI Scanner":
 
         uploaded = st.file_uploader(
             "Garment Image",
-            type=["jpg", "jpeg", "png", "webp"]
+            type=["jpg", "jpeg", "png", "webp"],
+            key="garment_upload"
         )
 
+        image_bytes = (
+            uploaded.getvalue()
+            if uploaded is not None
+            else None
+        )
+
+        image_hash = (
+            hashlib.sha256(image_bytes).hexdigest()
+            if image_bytes is not None
+            else None
+        )
+
+        previous_hash = st.session_state.image_hash
+
+        if image_hash != previous_hash:
+
+            st.session_state.prediction = None
+            st.session_state.latency = None
+            st.session_state.image_hash = image_hash
+
+            if previous_hash is not None:
+                reset_label_state()
+
         if uploaded is not None:
-
-            image_bytes = uploaded.getvalue()
-            image_hash = hashlib.sha256(image_bytes).hexdigest()
-
-            if image_hash != st.session_state.image_hash:
-                st.session_state.prediction = None
-                st.session_state.latency = None
-                st.session_state.image_hash = image_hash
 
             st.image(
                 image_bytes,
                 caption="Uploaded garment",
-                use_container_width=True
+                width="stretch"
             )
 
             if st.button(
                 "Analyze Garment",
                 type="primary",
-                use_container_width=True
+                width="stretch"
             ):
 
                 st.session_state.prediction = None
+                st.session_state.latency = None
 
                 try:
-                    with st.spinner("Analyzing garment..."):
+
+                    with st.spinner(
+                        "Analyzing garment..."
+                    ):
 
                         start = time.perf_counter()
 
-                        result = predict_garment(
-                            image_bytes,
-                            uploaded.name,
-                            uploaded.type
+                        st.session_state.prediction = (
+                            predict_garment(
+                                image_bytes,
+                                uploaded.name,
+                                uploaded.type
+                            )
                         )
-
-                        st.session_state.prediction = result
 
                         st.session_state.latency = (
                             time.perf_counter() - start
                         )
 
-                except requests.HTTPError as e:
+                except requests.HTTPError as exc:
+
                     st.error(
-                        f"Server error: {e.response.status_code}"
+                        f"Server error: "
+                        f"{exc.response.status_code}"
                     )
 
                 except requests.Timeout:
+
                     st.error("Model inference timed out.")
 
                 except requests.RequestException:
+
                     st.error("Unable to reach the AI server.")
+
+                except (ValueError, OSError) as exc:
+
+                    st.error(
+                        f"Image could not be processed: {exc}"
+                    )
 
     with right:
 
@@ -148,12 +235,18 @@ if page == "AI Scanner":
 
             for i, attribute in enumerate(attributes):
 
-                top = predictions[attribute][0]
+                candidates = predictions.get(
+                    attribute, []
+                )
 
                 with cols[i % 2]:
-                    st.metric(
-                        attribute.title(),
-                        top["label"]
+
+                    st.caption(attribute.title())
+
+                    st.subheader(
+                        candidates[0]["label"]
+                        if candidates
+                        else "Unknown"
                     )
 
             st.divider()
@@ -163,38 +256,46 @@ if page == "AI Scanner":
                 attributes
             )
 
-            df = pd.DataFrame(
-                predictions[selected]
-            ).head(5)
+            candidates = predictions.get(
+                selected, []
+            )[:5]
 
-            fig = px.bar(
-                df,
-                x="relative_score",
-                y="label",
-                orientation="h",
-                text="relative_score",
-                title=f"{selected.title()} - Top 5"
-            )
+            scores = [
+                item["relative_score"]
+                for item in candidates
+            ]
 
-            fig.update_traces(
-                texttemplate="%{text:.1%}",
-                textposition="auto"
+            fig = go.Figure(
+                go.Bar(
+                    x=scores,
+                    y=[
+                        item["label"]
+                        for item in candidates
+                    ],
+                    orientation="h",
+                    text=scores,
+                    texttemplate="%{text:.1%}",
+                    textposition="auto"
+                )
             )
 
             fig.update_layout(
-                yaxis=dict(autorange="reversed"),
+                title=f"{selected.title()} - Top 5",
+                yaxis=dict(
+                    autorange="reversed"
+                ),
                 xaxis=dict(
                     range=[0, 1],
-                    tickformat=".0%"
+                    tickformat=".0%",
+                    title="Relative Matching Score"
                 ),
-                xaxis_title="Relative Matching Score",
-                yaxis_title=None,
                 showlegend=False
             )
 
             st.plotly_chart(
                 fig,
-                use_container_width=True
+                width="stretch",
+                key="scanner_scores"
             )
 
             st.info(
@@ -203,12 +304,15 @@ if page == "AI Scanner":
                 "correctness. Please review the predictions."
             )
 
-            st.caption(
-                f"Request latency: "
-                f"{st.session_state.latency:.2f} seconds"
-            )
+            if st.session_state.latency is not None:
+
+                st.caption(
+                    f"Request latency: "
+                    f"{st.session_state.latency:.2f} seconds"
+                )
 
             with st.expander("Raw Model Output"):
+
                 st.json({
                     k: v
                     for k, v in result.items()
@@ -216,22 +320,36 @@ if page == "AI Scanner":
                 })
 
         else:
-            st.info("Upload and analyze a garment to view results.")
+
+            st.info(
+                "Upload and analyze a garment to view results."
+            )
+
+    render_label_scanner()
+
+    render_garment_profile(uploaded)
 
 
-elif page == "My Wardrobe":
+# ==================================================
+# Tab 2: My Wardrobe
+# ==================================================
 
-    st.header("My Wardrobe")
-    st.info("Wardrobe database integration coming next.")
+with wardrobe:
 
-
-elif page == "Timeline & Analytics":
-
-    st.header("Timeline & Analytics")
-    st.info("Garment lifecycle tracking coming next.")
+    render_wardrobe()
 
 
-elif page == "Model Lab":
+# ==================================================
+# Tab 3: Timeline & Analytics
+# ==================================================
 
-    st.header("Model Lab")
-    st.info("Model evaluation results will appear here.")
+with analytics:
+    render_analytics()
+
+
+# ==================================================
+# Tab 4: Model Lab
+# ==================================================
+
+with lab:
+    render_model_lab()

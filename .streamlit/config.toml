@@ -1,0 +1,46 @@
+[theme]
+base = "light"
+
+primaryColor = "#78624F"
+backgroundColor = "#FAF8F5"
+secondaryBackgroundColor = "#F0EBE3"
+textColor = "#302B26"
+
+font = "sans-serif"
+headingFont = "serif"
+
+baseRadius = "medium"
+buttonRadius = "medium"
+borderColor = "#DED6CB"
+showWidgetBorder = true
+
+blueColor = "#827563"
+blueBackgroundColor = "#ECE9E2"
+blueTextColor = "#665B4E"
+
+greenColor = "#789071"
+greenBackgroundColor = "#E6ECE3"
+greenTextColor = "#496346"
+
+yellowColor = "#B89A61"
+yellowBackgroundColor = "#F5EBD8"
+yellowTextColor = "#85652F"
+
+redColor = "#B87570"
+redBackgroundColor = "#F3E1DF"
+redTextColor = "#934B47"
+
+grayColor = "#948C82"
+grayBackgroundColor = "#F0EBE3"
+grayTextColor = "#665B4E"
+
+chartCategoricalColors = [
+    "#9C8672",
+    "#C9B8A3",
+    "#919D8B",
+    "#B5A0A4",
+    "#8FA3B8",
+    "#74716D",
+    "#D6BE91",
+    "#A8A0BA"
+]

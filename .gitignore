@@ -30,3 +30,16 @@ model_weights/
 # IDE
 .idea/
 .vscode/
+
+# Local evaluation images
+/data/evaluation/catalog_test/images/
+/data/evaluation/images/
+
+# Local databases
+*.sqlite3
+
+# Configuration backups
+*.bak
+
+# Private credentials
+**/.streamlit/secrets.toml
