@@ -6,3 +6,27 @@ model_weights/
 *.safetensors
 *.pth
 *.pdparams
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# Private data
+data/storage/
+*.db
+
+# Model weights
+model_weights/
+.cache/
+*.safetensors
+*.pth
+*.pdparams
+
+# Credentials
+.env
+.streamlit/secrets.toml
+
+# IDE
+.idea/
+.vscode/
