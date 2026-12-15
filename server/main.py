@@ -88,3 +88,48 @@ def predict_garment(file: UploadFile = File(...)):
         result = app.state.fashion_model.predict(image)
 
     return result
+
+
+@app.post("/predict/label")
+def predict_label(file: UploadFile = File(...)):
+
+    contents = file.file.read(MAX_UPLOAD_SIZE + 1)
+
+    if len(contents) > MAX_UPLOAD_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail="Image must be smaller than 10 MB"
+        )
+
+    try:
+        with Image.open(BytesIO(contents)) as uploaded:
+
+            if uploaded.width * uploaded.height > MAX_IMAGE_PIXELS:
+                raise HTTPException(
+                    status_code=413,
+                    detail="Image resolution is too large"
+                )
+
+            image = ImageOps.exif_transpose(uploaded).convert("RGB")
+
+    except (
+        UnidentifiedImageError,
+        OSError,
+        Image.DecompressionBombError
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid image file"
+        )
+
+    with inference_lock:
+
+        if getattr(app.state, "ocr_model", None) is None:
+
+            from server.models.ocr_model import OCRModel
+
+            app.state.ocr_model = OCRModel()
+
+        result = app.state.ocr_model.predict(image)
+
+    return result

@@ -9,3 +9,7 @@ open_clip_torch==2.32.0
 transformers==4.55.4
 sentencepiece
 pillow
+
+# OCR
+paddlepaddle==3.2.0
+paddleocr==3.3.0
