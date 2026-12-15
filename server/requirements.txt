@@ -1,3 +1,11 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 fastapi
 uvicorn
 python-multipart
+torch==2.8.0+cpu
+torchvision==0.23.0+cpu
+open_clip_torch==2.32.0
+transformers==4.55.4
+sentencepiece
+pillow
